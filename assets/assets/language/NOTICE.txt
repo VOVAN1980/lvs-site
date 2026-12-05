@@ -18,3 +18,8 @@ from whisper/assets/mel_filters.npz in v20250625.
 SHA256 4f2701b1d287d74a0dc9871026e9519d98cb76426615f2539b0d151a0ae4ec2e.
 ONNX conversion: Xenova/whisper-tiny, Apache-2.0,
 https://huggingface.co/Xenova/whisper-tiny, revision 5332fcc35e32a33b86612b9a57a89be7906102b1.
+The Whisper tiny files themselves ship inside the app in assets/speech (since 15.11),
+unchanged, same revision and SHA256 as pinned in lib/core/language/language_packs.dart.
+whisper.cpp v1.9.5 (MIT, Georgi Gerganov and contributors, https://github.com/ggml-org/whisper.cpp) is
+built into lvs_whisper.dll of the PC app; its model ggml-small-q5_1.bin (OpenAI Whisper small, MIT)
+is installed next to it, revision 5359861c739e955e79d9a303bcbc70fb988958b1 of ggerganov/whisper.cpp.
