@@ -58,6 +58,9 @@
       animation: lvs-breath 2.6s ease-in-out infinite; }
     .lvs-word { font: 800 22px/1 "Segoe UI", Roboto, Arial, sans-serif; letter-spacing: 9px;
       padding-left: 9px; color: #cfe3ff; text-shadow: 0 0 14px rgba(80, 170, 255, .7); }
+    .lvs-offline { padding: 0 24px; text-align: center; color: #cfe3ff;
+      font: 600 16px/1.4 "Segoe UI", Roboto, Arial, sans-serif; }
+    #lvs-splash.offline .lvs-ring { display: none; }
     @keyframes lvs-swing { from { transform: rotate(0deg); } to { transform: rotate(540deg); } }
     @keyframes lvs-breath { 0%, 100% { transform: scale(.93); } 50% { transform: scale(1.05); } }
   </style>
@@ -72,12 +75,81 @@
     <div class="lvs-word">LVS</div>
   </div>
   <script>
+    // tool/build_web.sh writes the build here ('?v=1501-…'): every file of the
+    // Mini App is asked for by an address of its own build.
+    window.lvsMark = '?v=1501-0fc7590d';
     window.addEventListener('flutter-first-frame', () => {
       const splash = document.getElementById('lvs-splash');
       if (!splash) return;
       splash.classList.add('gone');
       setTimeout(() => splash.remove(), 500);
     });
+    // A file that did not arrive left the ring turning for ever without a word
+    // (23.12.2026). Until the first frame a failure opens the page again, once;
+    // after a second one a line says so and a tap tries again. The app's own
+    // texts are not loaded yet at this point.
+    (() => {
+      const texts = {
+        en: 'No connection. Tap to retry',
+        ru: 'Нет связи. Нажмите, чтобы повторить',
+        uk: 'Немає зв’язку. Натисніть, щоб повторити',
+        de: 'Keine Verbindung. Zum Wiederholen tippen',
+        es: 'Sin conexión. Toca para reintentar',
+        fr: 'Pas de connexion. Touchez pour réessayer',
+        it: 'Nessuna connessione. Tocca per riprovare',
+        pt: 'Sem conexão. Toque para tentar de novo',
+        pl: 'Brak połączenia. Dotknij, aby ponowić',
+        tr: 'Bağlantı yok. Yeniden denemek için dokunun',
+        ar: 'لا يوجد اتصال. اضغط لإعادة المحاولة',
+        hi: 'कनेक्शन नहीं है। फिर कोशिश करने के लिए टैप करें',
+        id: 'Tidak ada koneksi. Ketuk untuk mencoba lagi',
+        zh: '无网络连接。点按重试',
+      };
+      const tried = 'lvs.load-again';
+      // Telegram's launch data stands in the address only at the start and is
+      // taken off it below; without it a new start would leave for the website.
+      const launch = location.href;
+      const again = () => {
+        // With no network at all the browser would show its own error page.
+        if (navigator.onLine === false) return;
+        history.replaceState(null, '', launch);
+        location.reload();
+      };
+      const firstTime = () => {
+        try {
+          if (sessionStorage.getItem(tried)) return false;
+          sessionStorage.setItem(tried, '1');
+          return true;
+        } catch (_) { return false; }
+      };
+      let stopped = false;
+      const failed = (event) => {
+        const from = event.target;
+        // Pictures and the preload are asked for again by themselves; without
+        // Telegram's script (another site: its errors carry no text) LVS opens.
+        if (from && from.tagName &&
+            (from.tagName !== 'SCRIPT' || /telegram-web-app\.js/.test(from.src))) return;
+        if (event.message === 'Script error.') return;
+        if (stopped || window.lvsLeaving) return;
+        stopped = true;
+        if (navigator.onLine !== false && firstTime()) return again();
+        const splash = document.getElementById('lvs-splash');
+        const line = document.createElement('div');
+        line.className = 'lvs-offline';
+        line.dir = 'auto';
+        line.textContent = texts[String(navigator.language).split('-')[0]] || texts.en;
+        splash.appendChild(line);
+        splash.classList.add('offline');
+        splash.onclick = again;
+      };
+      window.addEventListener('error', failed, true);
+      window.addEventListener('unhandledrejection', failed);
+      window.addEventListener('flutter-first-frame', () => {
+        window.removeEventListener('error', failed, true);
+        window.removeEventListener('unhandledrejection', failed);
+        try { sessionStorage.removeItem(tried); } catch (_) {}
+      });
+    })();
     // Every frame is drawn by the phone's graphics chip at the screen's full
     // density; on the owner's phone (2.75) a fifth of the time went to
     // waiting for it while scrolling (26.10.2026). Drawn at 2 at most, the
@@ -183,7 +255,7 @@
       const early = document.createElement('link');
       early.rel = 'preload';
       early.as = 'script';
-      early.href = 'main.dart.js';
+      early.href = 'main.dart.js' + window.lvsMark;
       document.head.appendChild(early);
       if (inTelegram) {
         try {
@@ -307,11 +379,13 @@
   <script type="module">
     if (!window.lvsLeaving) {
       const { default: init, openRuntime, callRuntime, closeRuntime, call } =
-        await import('./lvs_core/lvs_core.js');
-      await Promise.all([init(), window.lvsSecretsReady]);
+        await import('./lvs_core/lvs_core.js' + window.lvsMark);
+      // Told by name: found from its own address, the program would lose the mark.
+      const program = { module_or_path: 'lvs_core/lvs_core_bg.wasm' + window.lvsMark };
+      await Promise.all([init(program), window.lvsSecretsReady]);
       window.lvsCore = { openRuntime, callRuntime, closeRuntime, call };
       const flutter = document.createElement('script');
-      flutter.src = 'flutter_bootstrap.js';
+      flutter.src = 'flutter_bootstrap.js' + window.lvsMark;
       document.body.appendChild(flutter);
     }
   </script>
