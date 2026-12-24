@@ -77,7 +77,7 @@
   <script>
     // tool/build_web.sh writes the build here ('?v=1501-…'): every file of the
     // Mini App is asked for by an address of its own build.
-    window.lvsMark = '?v=1501-0fc7590d';
+    window.lvsMark = '?v=1502-a27f658e';
     window.addEventListener('flutter-first-frame', () => {
       const splash = document.getElementById('lvs-splash');
       if (!splash) return;
@@ -242,6 +242,18 @@
           const names = {android: 'Android', ios: 'iPhone', tdesktop: 'Desktop', macos: 'Mac',
             weba: 'Web', webk: 'Web'};
           return names[tg.platform] || '';
+        },
+        // The task a link in a group leads to (?task=, from the bot's button),
+        // handed out once; until then it stays in the address, so a page that
+        // had to open again still knows it.
+        takeTask() {
+          const id = query.get('task') || '';
+          if (!/^[0-9a-f]{64}$/.test(id)) return '';
+          query.delete('task');
+          const rest = query.toString();
+          history.replaceState(null, '',
+            location.pathname + (rest ? '?' + rest : '') + (location.hash || ''));
+          return id;
         },
         back(show, handler) {
           if (!inTelegram) return;
